@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>群控系统 - 总控台</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-container">
+  <!-- 侧边栏 -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2><span class="icon">🎛️</span> <span>群控系统</span></h2>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-title">概览</div>
+        <a href="index.html" class="nav-item active">
+          <span class="nav-icon">📊</span><span>总控台</span>
+        </a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">抖音群控</div>
+        <a href="douyin-accounts.html" class="nav-item">
+          <span class="nav-icon">👥</span><span>账号管理</span>
+        </a>
+        <a href="douyin-publish.html" class="nav-item">
+          <span class="nav-icon">🎬</span><span>批量发布</span>
+        </a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">新闻发帖</div>
+        <a href="news-publisher.html" class="nav-item">
+          <span class="nav-icon">📰</span><span>一键发帖</span>
+        </a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">域名管理</div>
+        <a href="cf-domains.html" class="nav-item">
+          <span class="nav-icon">🌐</span><span>CF 域名</span>
+        </a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">系统</div>
+        <a href="settings.html" class="nav-item">
+          <span class="nav-icon">⚙️</span><span>设置</span>
+        </a>
+      </div>
+    </nav>
+  </aside>
+
+  <!-- 主内容 -->
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>总控台</h1>
+        <div class="subtitle">群控系统运行概览</div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="location.href='douyin-publish.html'">🎬 批量发视频</button>
+        <button class="btn btn-success" onclick="location.href='news-publisher.html'">📰 一键发帖</button>
+      </div>
+    </div>
+
+    <!-- 统计卡片 -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon blue">👥</div>
+        <div class="stat-info">
+          <h4>抖音账号</h4>
+          <div class="stat-value" id="stat-douyin-accounts">0</div>
+          <div class="stat-change up">在线运行中</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon green">🎬</div>
+        <div class="stat-info">
+          <h4>今日发布视频</h4>
+          <div class="stat-value" id="stat-videos-today">0</div>
+          <div class="stat-change up">+12 较昨日</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon orange">📰</div>
+        <div class="stat-info">
+          <h4>新闻帖子</h4>
+          <div class="stat-value" id="stat-news-posts">0</div>
+          <div class="stat-change up">已发布</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon purple">🌐</div>
+        <div class="stat-info">
+          <h4>CF 域名</h4>
+          <div class="stat-value" id="stat-cf-domains">0</div>
+          <div class="stat-change">子域名可用</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 快捷操作 -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <h3>🎬 抖音群控</h3>
+          <a href="douyin-accounts.html" class="btn btn-sm btn-outline">管理账号</a>
+        </div>
+        <div id="douyin-quick-list">
+          <div class="empty-state" style="padding:24px">
+            <div class="empty-icon">👥</div>
+            <h3>暂无抖音账号</h3>
+            <p>添加抖音账号开始群控发布视频</p>
+            <button class="btn btn-primary" onclick="location.href='douyin-accounts.html'">添加账号</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h3>🌐 Cloudflare 域名</h3>
+          <a href="cf-domains.html" class="btn btn-sm btn-outline">管理域名</a>
+        </div>
+        <div id="cf-quick-list">
+          <div class="empty-state" style="padding:24px">
+            <div class="empty-icon">🌐</div>
+            <h3>暂无 CF 账号</h3>
+            <p>添加 Cloudflare API Key 开始管理域名</p>
+            <button class="btn btn-primary" onclick="location.href='cf-domains.html'">添加 CF 账号</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 最近操作日志 -->
+    <div class="card">
+      <div class="card-header">
+        <h3>📋 最近操作</h3>
+        <button class="btn btn-sm btn-outline" onclick="clearLogs()">清空日志</button>
+      </div>
+      <div id="activity-log">
+        <div class="empty-state" style="padding:24px">
+          <div class="empty-icon">📋</div>
+          <p>暂无操作记录</p>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="js/utils.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  refreshDashboard();
+});
+
+function refreshDashboard() {
+  // 从本地存储加载统计
+  const douyinAccounts = Utils.store.get('douyin_accounts', []);
+  const cfAccounts = Utils.store.get('cf_accounts', []);
+  const newsPosts = Utils.store.get('news_posts', []);
+  const publishLogs = Utils.store.get('publish_logs', []);
+
+  document.getElementById('stat-douyin-accounts').textContent = douyinAccounts.length;
+  document.getElementById('stat-videos-today').textContent =
+    publishLogs.filter(l => l.type === 'video' && isToday(l.time)).length;
+  document.getElementById('stat-news-posts').textContent = newsPosts.length;
+
+  let totalSubdomains = 0;
+  const cfDomains = Utils.store.get('cf_domains', {});
+  Object.values(cfDomains).forEach(domains => {
+    domains.forEach(d => { totalSubdomains += (d.subdomains || []).length; });
+  });
+  document.getElementById('stat-cf-domains').textContent = totalSubdomains;
+
+  // 抖音快捷列表
+  if (douyinAccounts.length > 0) {
+    const container = document.getElementById('douyin-quick-list');
+    container.innerHTML = '<div class="table-wrapper"><table><thead><tr><th>账号</th><th>状态</th><th>粉丝</th></tr></thead><tbody>' +
+      douyinAccounts.slice(0, 5).map(a => `<tr>
+        <td>${a.nickname || a.username}</td>
+        <td><span class="badge badge-${a.status === 'online' ? 'success' : 'warning'}">${a.status === 'online' ? '在线' : '离线'}</span></td>
+        <td>${a.followers || 0}</td>
+      </tr>`).join('') +
+      '</tbody></table></div>';
+  }
+
+  // CF 快捷列表
+  if (cfAccounts.length > 0) {
+    const container = document.getElementById('cf-quick-list');
+    container.innerHTML = '<div class="table-wrapper"><table><thead><tr><th>账号</th><th>域名数</th><th>状态</th></tr></thead><tbody>' +
+      cfAccounts.slice(0, 5).map(a => {
+        const domains = cfDomains[a.id] || [];
+        return `<tr>
+          <td>${a.email}</td>
+          <td>${domains.length}</td>
+          <td><span class="badge badge-success">已连接</span></td>
+        </tr>`;
+      }).join('') +
+      '</tbody></table></div>';
+  }
+
+  // 活动日志
+  const logs = Utils.store.get('activity_logs', []);
+  if (logs.length > 0) {
+    const container = document.getElementById('activity-log');
+    container.innerHTML = logs.slice(0, 10).map(log => `
+      <div style="display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border)">
+        <span style="font-size:20px">${log.icon || '📌'}</span>
+        <div style="flex:1">
+          <div style="font-size:14px">${log.message}</div>
+          <div style="font-size:12px;color:var(--text-muted)">${Utils.timeAgo(log.time)}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+}
+
+function isToday(dateStr) {
+  const d = new Date(dateStr);
+  const now = new Date();
+  return d.toDateString() === now.toDateString();
+}
+
+function clearLogs() {
+  Utils.store.set('activity_logs', []);
+  refreshDashboard();
+  Utils.toast('日志已清空', 'success');
+}
+</script>
+</body>
+</html>

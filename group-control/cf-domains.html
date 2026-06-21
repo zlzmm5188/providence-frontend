@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>群控系统 - Cloudflare 域名管理</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-container">
+  <!-- 侧边栏 -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2><span class="icon">🎛️</span> <span>群控系统</span></h2>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-title">概览</div>
+        <a href="index.html" class="nav-item"><span class="nav-icon">📊</span><span>总控台</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">抖音群控</div>
+        <a href="douyin-accounts.html" class="nav-item"><span class="nav-icon">👥</span><span>账号管理</span></a>
+        <a href="douyin-publish.html" class="nav-item"><span class="nav-icon">🎬</span><span>批量发布</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">新闻发帖</div>
+        <a href="news-publisher.html" class="nav-item"><span class="nav-icon">📰</span><span>一键发帖</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">域名管理</div>
+        <a href="cf-domains.html" class="nav-item active"><span class="nav-icon">🌐</span><span>CF 域名</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">系统</div>
+        <a href="settings.html" class="nav-item"><span class="nav-icon">⚙️</span><span>设置</span></a>
+      </div>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>🌐 Cloudflare 域名管理</h1>
+        <div class="subtitle">管理多个 CF 账号，解析域名与子域名</div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="Utils.openModal('modal-add-account')">➕ 添加 CF 账号</button>
+        <button class="btn btn-outline" onclick="syncAllAccounts()">🔄 同步所有</button>
+      </div>
+    </div>
+
+    <!-- CF 账号列表 -->
+    <div class="card">
+      <div class="card-header">
+        <h3>📧 CF 账号列表</h3>
+        <span class="badge badge-info" id="account-count">0 个账号</span>
+      </div>
+      <div id="accounts-list"></div>
+    </div>
+
+    <!-- 域名列表 -->
+    <div class="card">
+      <div class="card-header">
+        <h3>🌍 域名列表</h3>
+        <div class="btn-group">
+          <select class="form-control" id="filter-account" style="width:200px" onchange="renderDomains()">
+            <option value="">所有账号</option>
+          </select>
+          <button class="btn btn-sm btn-success" onclick="Utils.openModal('modal-batch-subdomain')">📦 批量创建子域名</button>
+        </div>
+      </div>
+      <div id="domains-list"></div>
+    </div>
+
+    <!-- 子域名详情 -->
+    <div class="card" id="subdomain-detail-card" style="display:none">
+      <div class="card-header">
+        <h3>📝 子域名记录 - <span id="detail-domain-name"></span></h3>
+        <div class="btn-group">
+          <button class="btn btn-sm btn-primary" onclick="showAddSubdomainModal()">➕ 添加子域名</button>
+          <button class="btn btn-sm btn-outline" onclick="hideSubdomainDetail()">✕ 关闭</button>
+        </div>
+      </div>
+      <div id="subdomain-records"></div>
+    </div>
+  </main>
+</div>
+
+<!-- 添加 CF 账号模态框 -->
+<div class="modal-overlay" id="modal-add-account">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>添加 Cloudflare 账号</h3>
+      <button class="modal-close" onclick="Utils.closeModal('modal-add-account')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>备注名称</label>
+        <input type="text" class="form-control" id="cf-name" placeholder="如：主账号">
+      </div>
+      <div class="form-group">
+        <label>Cloudflare 邮箱</label>
+        <input type="email" class="form-control" id="cf-email" placeholder="your@email.com">
+      </div>
+      <div class="form-group">
+        <label>Global API Key</label>
+        <input type="password" class="form-control" id="cf-apikey" placeholder="输入 CF Global API Key">
+        <small style="color:var(--text-muted);font-size:12px;margin-top:4px;display:block">
+          在 Cloudflare Dashboard → My Profile → API Tokens → Global API Key 获取
+        </small>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="Utils.closeModal('modal-add-account')">取消</button>
+      <button class="btn btn-primary" onclick="addCFAccount()">验证并添加</button>
+    </div>
+  </div>
+</div>
+
+<!-- 添加子域名模态框 -->
+<div class="modal-overlay" id="modal-add-subdomain">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>添加子域名</h3>
+      <button class="modal-close" onclick="Utils.closeModal('modal-add-subdomain')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>子域名前缀</label>
+        <input type="text" class="form-control" id="sub-prefix" placeholder="如：news1">
+        <small style="color:var(--text-muted);font-size:12px;margin-top:4px;display:block">
+          完整域名将为: <span id="sub-preview">xxx</span>.<span id="sub-parent-domain">domain.com</span>
+        </small>
+      </div>
+      <div class="form-group">
+        <label>记录类型</label>
+        <select class="form-control" id="sub-type">
+          <option value="A">A (IPv4)</option>
+          <option value="AAAA">AAAA (IPv6)</option>
+          <option value="CNAME">CNAME (别名)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>目标地址</label>
+        <input type="text" class="form-control" id="sub-content" placeholder="IP 地址或域名">
+      </div>
+      <div class="checkbox-item">
+        <label class="toggle">
+          <input type="checkbox" id="sub-proxied" checked>
+          <span class="toggle-slider"></span>
+        </label>
+        <span>启用 CF 代理（橙色云朵）</span>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="Utils.closeModal('modal-add-subdomain')">取消</button>
+      <button class="btn btn-primary" onclick="createSubdomain()">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- 批量创建子域名模态框 -->
+<div class="modal-overlay" id="modal-batch-subdomain">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📦 批量创建子域名</h3>
+      <button class="modal-close" onclick="Utils.closeModal('modal-batch-subdomain')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>选择域名</label>
+        <select class="form-control" id="batch-zone"></select>
+      </div>
+      <div class="form-group">
+        <label>子域名列表（每行一个前缀）</label>
+        <textarea class="form-control" id="batch-prefixes" rows="6" placeholder="news1&#10;news2&#10;article-hub&#10;post-center"></textarea>
+      </div>
+      <div class="form-group">
+        <label>记录类型</label>
+        <select class="form-control" id="batch-type">
+          <option value="A">A (IPv4)</option>
+          <option value="CNAME">CNAME (别名)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>目标地址</label>
+        <input type="text" class="form-control" id="batch-content" placeholder="所有子域名指向同一个 IP 或域名">
+      </div>
+      <div class="checkbox-item">
+        <label class="toggle">
+          <input type="checkbox" id="batch-proxied" checked>
+          <span class="toggle-slider"></span>
+        </label>
+        <span>启用 CF 代理</span>
+      </div>
+      <div id="batch-progress" style="display:none;margin-top:16px">
+        <div style="font-size:13px;color:var(--text-secondary);margin-bottom:8px">
+          创建进度: <span id="batch-progress-text">0/0</span>
+        </div>
+        <div class="progress-bar">
+          <div class="progress-fill blue" id="batch-progress-bar" style="width:0%"></div>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="Utils.closeModal('modal-batch-subdomain')">取消</button>
+      <button class="btn btn-primary" id="btn-batch-create" onclick="batchCreateSubdomains()">开始批量创建</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/cf-domain-manager.js"></script>
+<script>
+let currentZoneId = null;
+let currentAccountId = null;
+let currentDomainName = null;
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderAccounts();
+  renderDomains();
+  populateBatchZoneSelect();
+});
+
+// 监听子域名前缀输入
+document.getElementById('sub-prefix')?.addEventListener('input', (e) => {
+  document.getElementById('sub-preview').textContent = e.target.value || 'xxx';
+});
+
+function renderAccounts() {
+  const accounts = CFManager.getAccounts();
+  const container = document.getElementById('accounts-list');
+  document.getElementById('account-count').textContent = accounts.length + ' 个账号';
+
+  // 更新过滤下拉
+  const filterSelect = document.getElementById('filter-account');
+  filterSelect.innerHTML = '<option value="">所有账号</option>' +
+    accounts.map(a => `<option value="${a.id}">${a.name || a.email}</option>`).join('');
+
+  if (accounts.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">📧</div>
+      <h3>暂无 CF 账号</h3><p>添加 Cloudflare API Key 开始管理域名</p></div>`;
+    return;
+  }
+
+  container.innerHTML = '<div class="table-wrapper"><table><thead><tr>' +
+    '<th>备注</th><th>邮箱</th><th>域名数</th><th>上次同步</th><th>操作</th>' +
+    '</tr></thead><tbody>' +
+    accounts.map(a => {
+      const domains = CFManager.getCachedDomains(a.id);
+      return `<tr>
+        <td><strong>${a.name || '-'}</strong></td>
+        <td>${a.email}</td>
+        <td><span class="badge badge-info">${domains.length} 个</span></td>
+        <td>${a.lastSync ? Utils.timeAgo(a.lastSync) : '未同步'}</td>
+        <td>
+          <div class="btn-group">
+            <button class="btn btn-sm btn-primary" onclick="syncAccount('${a.id}')">🔄 同步</button>
+            <button class="btn btn-sm btn-danger" onclick="removeAccount('${a.id}')">🗑️</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('') +
+    '</tbody></table></div>';
+}
+
+function renderDomains() {
+  const filterAccountId = document.getElementById('filter-account').value;
+  const accounts = CFManager.getAccounts();
+  const container = document.getElementById('domains-list');
+
+  let allDomains = [];
+  accounts.forEach(acc => {
+    if (filterAccountId && acc.id !== filterAccountId) return;
+    const domains = CFManager.getCachedDomains(acc.id);
+    domains.forEach(d => {
+      allDomains.push({ ...d, accountEmail: acc.email, accountId: acc.id });
+    });
+  });
+
+  if (allDomains.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">🌍</div>
+      <h3>暂无域名数据</h3><p>请先同步 CF 账号获取域名列表</p></div>`;
+    return;
+  }
+
+  container.innerHTML = '<div class="table-wrapper"><table><thead><tr>' +
+    '<th>域名</th><th>账号</th><th>状态</th><th>套餐</th><th>子域名数</th><th>操作</th>' +
+    '</tr></thead><tbody>' +
+    allDomains.map(d => `<tr>
+      <td><strong>${d.name}</strong></td>
+      <td style="font-size:12px;color:var(--text-muted)">${d.accountEmail}</td>
+      <td><span class="badge badge-${d.status === 'active' ? 'success' : 'warning'}">${d.status === 'active' ? '活跃' : d.status}</span></td>
+      <td>${d.plan}</td>
+      <td><span class="badge badge-info">${(d.subdomains || []).length} 条</span></td>
+      <td>
+        <div class="btn-group">
+          <button class="btn btn-sm btn-outline" onclick="showSubdomains('${d.accountId}','${d.id}','${d.name}')">查看子域名</button>
+          <button class="btn btn-sm btn-primary" onclick="quickAddSub('${d.accountId}','${d.id}','${d.name}')">➕ 加子域名</button>
+        </div>
+      </td>
+    </tr>`).join('') +
+    '</tbody></table></div>';
+}
+
+async function addCFAccount() {
+  const email = document.getElementById('cf-email').value.trim();
+  const apiKey = document.getElementById('cf-apikey').value.trim();
+  const name = document.getElementById('cf-name').value.trim();
+
+  if (!email || !apiKey) {
+    Utils.toast('请填写邮箱和 API Key', 'warning');
+    return;
+  }
+
+  Utils.toast('正在验证 API Key...', 'info');
+  const success = await CFManager.addAccount(email, apiKey, name);
+  if (success) {
+    Utils.closeModal('modal-add-account');
+    document.getElementById('cf-email').value = '';
+    document.getElementById('cf-apikey').value = '';
+    document.getElementById('cf-name').value = '';
+    renderAccounts();
+    // 自动同步域名
+    const accounts = CFManager.getAccounts();
+    const newAccount = accounts.find(a => a.email === email);
+    if (newAccount) {
+      await syncAccount(newAccount.id);
+    }
+  }
+}
+
+async function syncAccount(accountId) {
+  const accounts = CFManager.getAccounts();
+  const account = accounts.find(a => a.id === accountId);
+  if (!account) return;
+
+  Utils.toast(`正在同步 ${account.email} 的域名...`, 'info');
+  await CFManager.fetchDomains(account);
+  renderAccounts();
+  renderDomains();
+  populateBatchZoneSelect();
+  Utils.toast('域名同步完成', 'success');
+}
+
+async function syncAllAccounts() {
+  const accounts = CFManager.getAccounts();
+  if (accounts.length === 0) {
+    Utils.toast('没有 CF 账号可同步', 'warning');
+    return;
+  }
+  Utils.toast('开始同步所有账号...', 'info');
+  for (const account of accounts) {
+    await CFManager.fetchDomains(account);
+  }
+  renderAccounts();
+  renderDomains();
+  populateBatchZoneSelect();
+  Utils.toast(`已同步 ${accounts.length} 个账号`, 'success');
+}
+
+function removeAccount(accountId) {
+  if (!confirm('确定要删除此 CF 账号？相关域名数据也将清除。')) return;
+  CFManager.removeAccount(accountId);
+  renderAccounts();
+  renderDomains();
+}
+
+function showSubdomains(accountId, zoneId, domainName) {
+  currentAccountId = accountId;
+  currentZoneId = zoneId;
+  currentDomainName = domainName;
+
+  const card = document.getElementById('subdomain-detail-card');
+  card.style.display = 'block';
+  document.getElementById('detail-domain-name').textContent = domainName;
+
+  const domains = CFManager.getCachedDomains(accountId);
+  const domain = domains.find(d => d.id === zoneId);
+  const records = domain?.subdomains || [];
+
+  const container = document.getElementById('subdomain-records');
+  if (records.length === 0) {
+    container.innerHTML = `<div class="empty-state" style="padding:20px">
+      <p>暂无 DNS 记录</p></div>`;
+    return;
+  }
+
+  container.innerHTML = '<div class="table-wrapper"><table><thead><tr>' +
+    '<th>名称</th><th>类型</th><th>内容</th><th>代理</th><th>操作</th>' +
+    '</tr></thead><tbody>' +
+    records.map(r => `<tr>
+      <td style="font-size:13px"><strong>${r.name}</strong></td>
+      <td><span class="badge badge-muted">${r.type}</span></td>
+      <td style="font-size:12px;color:var(--text-secondary)">${r.content}</td>
+      <td>${r.proxied ? '🟠 已代理' : '⚪ DNS only'}</td>
+      <td>
+        <div class="btn-group">
+          <button class="btn btn-sm btn-outline" onclick="Utils.copyToClipboard('${r.name}')">复制</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteRecord('${r.id}')">🗑️</button>
+        </div>
+      </td>
+    </tr>`).join('') +
+    '</tbody></table></div>';
+
+  card.scrollIntoView({ behavior: 'smooth' });
+}
+
+function hideSubdomainDetail() {
+  document.getElementById('subdomain-detail-card').style.display = 'none';
+}
+
+function showAddSubdomainModal() {
+  document.getElementById('sub-parent-domain').textContent = currentDomainName;
+  Utils.openModal('modal-add-subdomain');
+}
+
+function quickAddSub(accountId, zoneId, domainName) {
+  currentAccountId = accountId;
+  currentZoneId = zoneId;
+  currentDomainName = domainName;
+  showAddSubdomainModal();
+}
+
+async function createSubdomain() {
+  const prefix = document.getElementById('sub-prefix').value.trim();
+  const type = document.getElementById('sub-type').value;
+  const content = document.getElementById('sub-content').value.trim();
+  const proxied = document.getElementById('sub-proxied').checked;
+
+  if (!prefix || !content) {
+    Utils.toast('请填写子域名前缀和目标地址', 'warning');
+    return;
+  }
+
+  const accounts = CFManager.getAccounts();
+  const account = accounts.find(a => a.id === currentAccountId);
+  if (!account) return;
+
+  const fullName = `${prefix}.${currentDomainName}`;
+  await CFManager.createSubdomain(account, currentZoneId, fullName, type, content, proxied);
+  Utils.closeModal('modal-add-subdomain');
+  await syncAccount(currentAccountId);
+  showSubdomains(currentAccountId, currentZoneId, currentDomainName);
+}
+
+async function deleteRecord(recordId) {
+  if (!confirm('确定要删除此 DNS 记录？')) return;
+  const accounts = CFManager.getAccounts();
+  const account = accounts.find(a => a.id === currentAccountId);
+  if (!account) return;
+  await CFManager.deleteDNSRecord(account, currentZoneId, recordId);
+  await syncAccount(currentAccountId);
+  showSubdomains(currentAccountId, currentZoneId, currentDomainName);
+}
+
+function populateBatchZoneSelect() {
+  const select = document.getElementById('batch-zone');
+  const allDomains = CFManager.getAllDomains();
+  select.innerHTML = allDomains.map(d =>
+    `<option value="${d.accountId}|${d.id}|${d.name}">${d.name} (${d.accountEmail})</option>`
+  ).join('');
+}
+
+async function batchCreateSubdomains() {
+  const zoneInfo = document.getElementById('batch-zone').value;
+  if (!zoneInfo) { Utils.toast('请选择域名', 'warning'); return; }
+
+  const [accountId, zoneId, domainName] = zoneInfo.split('|');
+  const prefixes = document.getElementById('batch-prefixes').value
+    .split('\n').map(s => s.trim()).filter(s => s);
+  const type = document.getElementById('batch-type').value;
+  const content = document.getElementById('batch-content').value.trim();
+  const proxied = document.getElementById('batch-proxied').checked;
+
+  if (prefixes.length === 0 || !content) {
+    Utils.toast('请填写子域名列表和目标地址', 'warning');
+    return;
+  }
+
+  const subdomains = prefixes.map(p => `${p}.${domainName}`);
+  const accounts = CFManager.getAccounts();
+  const account = accounts.find(a => a.id === accountId);
+  if (!account) return;
+
+  const progressDiv = document.getElementById('batch-progress');
+  const progressText = document.getElementById('batch-progress-text');
+  const progressBar = document.getElementById('batch-progress-bar');
+  const btn = document.getElementById('btn-batch-create');
+
+  progressDiv.style.display = 'block';
+  btn.disabled = true;
+  btn.textContent = '创建中...';
+
+  let completed = 0;
+  for (const sub of subdomains) {
+    await CFManager.createSubdomain(account, zoneId, sub, type, content, proxied);
+    completed++;
+    progressText.textContent = `${completed}/${subdomains.length}`;
+    progressBar.style.width = (completed / subdomains.length * 100) + '%';
+    await new Promise(r => setTimeout(r, 300));
+  }
+
+  btn.disabled = false;
+  btn.textContent = '开始批量创建';
+  Utils.toast(`批量创建完成: ${completed} 个子域名`, 'success');
+
+  await syncAccount(accountId);
+  renderDomains();
+  Utils.closeModal('modal-batch-subdomain');
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>群控系统 - 设置</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-container">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2><span class="icon">🎛️</span> <span>群控系统</span></h2>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-title">概览</div>
+        <a href="index.html" class="nav-item"><span class="nav-icon">📊</span><span>总控台</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">抖音群控</div>
+        <a href="douyin-accounts.html" class="nav-item"><span class="nav-icon">👥</span><span>账号管理</span></a>
+        <a href="douyin-publish.html" class="nav-item"><span class="nav-icon">🎬</span><span>批量发布</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">新闻发帖</div>
+        <a href="news-publisher.html" class="nav-item"><span class="nav-icon">📰</span><span>一键发帖</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">域名管理</div>
+        <a href="cf-domains.html" class="nav-item"><span class="nav-icon">🌐</span><span>CF 域名</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">系统</div>
+        <a href="settings.html" class="nav-item active"><span class="nav-icon">⚙️</span><span>设置</span></a>
+      </div>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>⚙️ 系统设置</h1>
+        <div class="subtitle">管理系统配置和数据</div>
+      </div>
+    </div>
+
+    <!-- 数据管理 -->
+    <div class="card">
+      <div class="card-header"><h3>💾 数据管理</h3></div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:20px">
+        <div style="background:var(--surface-alt);padding:16px;border-radius:var(--radius);text-align:center">
+          <div style="font-size:24px;margin-bottom:8px">👥</div>
+          <div style="font-weight:600" id="data-douyin">0</div>
+          <div style="font-size:12px;color:var(--text-muted)">抖音账号</div>
+        </div>
+        <div style="background:var(--surface-alt);padding:16px;border-radius:var(--radius);text-align:center">
+          <div style="font-size:24px;margin-bottom:8px">🌐</div>
+          <div style="font-weight:600" id="data-cf">0</div>
+          <div style="font-size:12px;color:var(--text-muted)">CF 账号</div>
+        </div>
+        <div style="background:var(--surface-alt);padding:16px;border-radius:var(--radius);text-align:center">
+          <div style="font-size:24px;margin-bottom:8px">📰</div>
+          <div style="font-weight:600" id="data-sites">0</div>
+          <div style="font-size:12px;color:var(--text-muted)">新闻站点</div>
+        </div>
+        <div style="background:var(--surface-alt);padding:16px;border-radius:var(--radius);text-align:center">
+          <div style="font-size:24px;margin-bottom:8px">📝</div>
+          <div style="font-weight:600" id="data-posts">0</div>
+          <div style="font-size:12px;color:var(--text-muted)">帖子</div>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="exportData()">📥 导出数据</button>
+        <button class="btn btn-outline" onclick="document.getElementById('import-file').click()">📤 导入数据</button>
+        <input type="file" id="import-file" accept=".json" style="display:none" onchange="importData(event)">
+        <button class="btn btn-danger" onclick="clearAllData()">🗑️ 清空所有数据</button>
+      </div>
+    </div>
+
+    <!-- 发布设置 -->
+    <div class="card">
+      <div class="card-header"><h3>🎬 发布设置</h3></div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>默认发布间隔（秒）</label>
+          <input type="number" class="form-control" id="set-interval" value="30" min="5" max="600">
+          <small style="color:var(--text-muted);font-size:12px">每个账号之间的发布间隔</small>
+        </div>
+        <div class="form-group">
+          <label>失败重试次数</label>
+          <input type="number" class="form-control" id="set-retry" value="3" min="0" max="10">
+        </div>
+      </div>
+      <div class="checkbox-item">
+        <label class="toggle">
+          <input type="checkbox" id="set-auto-retry" checked>
+          <span class="toggle-slider"></span>
+        </label>
+        <span>发布失败自动重试</span>
+      </div>
+      <div class="checkbox-item">
+        <label class="toggle">
+          <input type="checkbox" id="set-random-interval">
+          <span class="toggle-slider"></span>
+        </label>
+        <span>随机化发布间隔（防检测）</span>
+      </div>
+      <div style="margin-top:16px">
+        <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+      </div>
+    </div>
+
+    <!-- 关于 -->
+    <div class="card">
+      <div class="card-header"><h3>ℹ️ 关于系统</h3></div>
+      <div style="font-size:14px;color:var(--text-secondary);line-height:2">
+        <p><strong>群控系统</strong> v1.0.0</p>
+        <p>功能模块：抖音群控发视频 | 新闻网一键发帖 | Cloudflare 域名管理</p>
+        <p>数据存储方式：浏览器 localStorage（本地存储，数据不会上传到服务器）</p>
+        <p>CF API：通过 Cloudflare REST API v4 管理域名和 DNS 记录</p>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script src="js/utils.js"></script>
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  loadStats();
+  loadSettings();
+});
+
+function loadStats() {
+  document.getElementById('data-douyin').textContent =
+    (Utils.store.get('douyin_accounts', [])).length;
+  document.getElementById('data-cf').textContent =
+    (Utils.store.get('cf_accounts', [])).length;
+  document.getElementById('data-sites').textContent =
+    (Utils.store.get('news_sites', [])).length;
+  document.getElementById('data-posts').textContent =
+    (Utils.store.get('news_posts', [])).length;
+}
+
+function loadSettings() {
+  const settings = Utils.store.get('app_settings', {});
+  if (settings.interval) document.getElementById('set-interval').value = settings.interval;
+  if (settings.retry) document.getElementById('set-retry').value = settings.retry;
+  if (settings.autoRetry !== undefined) document.getElementById('set-auto-retry').checked = settings.autoRetry;
+  if (settings.randomInterval !== undefined) document.getElementById('set-random-interval').checked = settings.randomInterval;
+}
+
+function saveSettings() {
+  const settings = {
+    interval: parseInt(document.getElementById('set-interval').value),
+    retry: parseInt(document.getElementById('set-retry').value),
+    autoRetry: document.getElementById('set-auto-retry').checked,
+    randomInterval: document.getElementById('set-random-interval').checked
+  };
+  Utils.store.set('app_settings', settings);
+  Utils.toast('设置已保存', 'success');
+}
+
+function exportData() {
+  const data = {
+    douyin_accounts: Utils.store.get('douyin_accounts', []),
+    cf_accounts: Utils.store.get('cf_accounts', []),
+    cf_domains: Utils.store.get('cf_domains', {}),
+    news_sites: Utils.store.get('news_sites', []),
+    news_posts: Utils.store.get('news_posts', []),
+    douyin_publish_tasks: Utils.store.get('douyin_publish_tasks', []),
+    publish_logs: Utils.store.get('publish_logs', []),
+    activity_logs: Utils.store.get('activity_logs', []),
+    app_settings: Utils.store.get('app_settings', {}),
+    exportedAt: new Date().toISOString()
+  };
+
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `group-control-backup-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  Utils.toast('数据已导出', 'success');
+}
+
+function importData(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+
+      if (data.douyin_accounts) Utils.store.set('douyin_accounts', data.douyin_accounts);
+      if (data.cf_accounts) Utils.store.set('cf_accounts', data.cf_accounts);
+      if (data.cf_domains) Utils.store.set('cf_domains', data.cf_domains);
+      if (data.news_sites) Utils.store.set('news_sites', data.news_sites);
+      if (data.news_posts) Utils.store.set('news_posts', data.news_posts);
+      if (data.douyin_publish_tasks) Utils.store.set('douyin_publish_tasks', data.douyin_publish_tasks);
+      if (data.publish_logs) Utils.store.set('publish_logs', data.publish_logs);
+      if (data.activity_logs) Utils.store.set('activity_logs', data.activity_logs);
+      if (data.app_settings) Utils.store.set('app_settings', data.app_settings);
+
+      loadStats();
+      Utils.toast('数据导入成功', 'success');
+    } catch (err) {
+      Utils.toast('导入失败：文件格式错误', 'error');
+    }
+  };
+  reader.readAsText(file);
+}
+
+function clearAllData() {
+  if (!confirm('确定要清空所有数据？此操作不可恢复！\n\n建议先导出备份。')) return;
+  if (!confirm('再次确认：清空后所有账号、域名、帖子数据都将丢失！')) return;
+
+  const keys = [
+    'douyin_accounts', 'cf_accounts', 'cf_domains',
+    'news_sites', 'news_posts', 'douyin_publish_tasks',
+    'publish_logs', 'activity_logs', 'app_settings', 'news_templates'
+  ];
+  keys.forEach(key => Utils.store.remove(key));
+
+  loadStats();
+  Utils.toast('所有数据已清空', 'success');
+}
+</script>
+</body>
+</html>

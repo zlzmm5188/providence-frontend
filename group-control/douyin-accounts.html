@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>群控系统 - 抖音账号管理</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="app-container">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2><span class="icon">🎛️</span> <span>群控系统</span></h2>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-title">概览</div>
+        <a href="index.html" class="nav-item"><span class="nav-icon">📊</span><span>总控台</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">抖音群控</div>
+        <a href="douyin-accounts.html" class="nav-item active"><span class="nav-icon">👥</span><span>账号管理</span></a>
+        <a href="douyin-publish.html" class="nav-item"><span class="nav-icon">🎬</span><span>批量发布</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">新闻发帖</div>
+        <a href="news-publisher.html" class="nav-item"><span class="nav-icon">📰</span><span>一键发帖</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">域名管理</div>
+        <a href="cf-domains.html" class="nav-item"><span class="nav-icon">🌐</span><span>CF 域名</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">系统</div>
+        <a href="settings.html" class="nav-item"><span class="nav-icon">⚙️</span><span>设置</span></a>
+      </div>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>👥 抖音账号管理</h1>
+        <div class="subtitle">管理所有抖音账号，支持分组和批量操作</div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="Utils.openModal('modal-add-account')">➕ 添加账号</button>
+        <button class="btn btn-outline" onclick="Utils.openModal('modal-batch-add')">📦 批量导入</button>
+        <button class="btn btn-success" onclick="location.href='douyin-publish.html'">🎬 去发布视频</button>
+      </div>
+    </div>
+
+    <!-- 统计 -->
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-icon blue">👥</div>
+        <div class="stat-info">
+          <h4>总账号</h4>
+          <div class="stat-value" id="stat-total">0</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon green">🟢</div>
+        <div class="stat-info">
+          <h4>在线</h4>
+          <div class="stat-value" id="stat-online">0</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon orange">🟡</div>
+        <div class="stat-info">
+          <h4>离线</h4>
+          <div class="stat-value" id="stat-offline">0</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon purple">📁</div>
+        <div class="stat-info">
+          <h4>分组</h4>
+          <div class="stat-value" id="stat-groups">0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 筛选 -->
+    <div class="card" style="padding:12px 20px">
+      <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+        <input type="text" class="form-control" id="search-input" placeholder="搜索账号..." style="width:200px" oninput="renderAccounts()">
+        <select class="form-control" id="filter-group" style="width:150px" onchange="renderAccounts()">
+          <option value="">所有分组</option>
+        </select>
+        <select class="form-control" id="filter-status" style="width:120px" onchange="renderAccounts()">
+          <option value="">所有状态</option>
+          <option value="online">在线</option>
+          <option value="offline">离线</option>
+        </select>
+        <div style="margin-left:auto">
+          <button class="btn btn-sm btn-danger" onclick="batchDelete()" id="btn-batch-delete" style="display:none">🗑️ 批量删除</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 账号列表 -->
+    <div class="card">
+      <div class="card-header">
+        <h3>
+          <input type="checkbox" id="select-all" onchange="toggleSelectAll()"> 账号列表
+        </h3>
+      </div>
+      <div id="accounts-table"></div>
+    </div>
+  </main>
+</div>
+
+<!-- 添加账号模态框 -->
+<div class="modal-overlay" id="modal-add-account">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>添加抖音账号</h3>
+      <button class="modal-close" onclick="Utils.closeModal('modal-add-account')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>抖音号 / 用户名</label>
+        <input type="text" class="form-control" id="dy-username" placeholder="输入抖音号">
+      </div>
+      <div class="form-group">
+        <label>昵称</label>
+        <input type="text" class="form-control" id="dy-nickname" placeholder="显示昵称">
+      </div>
+      <div class="form-group">
+        <label>Cookie（用于登录态）</label>
+        <textarea class="form-control" id="dy-cookie" rows="3" placeholder="从浏览器复制抖音 Cookie"></textarea>
+        <small style="color:var(--text-muted);font-size:12px;margin-top:4px;display:block">
+          打开抖音创作者中心 → F12 开发者工具 → Application → Cookies → 复制所有 Cookie
+        </small>
+      </div>
+      <div class="form-group">
+        <label>分组</label>
+        <input type="text" class="form-control" id="dy-group" placeholder="默认分组" value="默认分组">
+      </div>
+      <div class="form-group">
+        <label>备注</label>
+        <input type="text" class="form-control" id="dy-notes" placeholder="可选备注">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="Utils.closeModal('modal-add-account')">取消</button>
+      <button class="btn btn-primary" onclick="addAccount()">添加</button>
+    </div>
+  </div>
+</div>
+
+<!-- 批量导入模态框 -->
+<div class="modal-overlay" id="modal-batch-add">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>📦 批量导入账号</h3>
+      <button class="modal-close" onclick="Utils.closeModal('modal-batch-add')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>批量导入格式（每行一个，用 | 分隔字段）</label>
+        <textarea class="form-control" id="batch-data" rows="8" placeholder="用户名|昵称|Cookie|分组&#10;user1|小明|cookie_value|分组A&#10;user2|小红|cookie_value|分组B"></textarea>
+      </div>
+      <div style="font-size:12px;color:var(--text-muted);background:var(--surface-alt);padding:12px;border-radius:6px">
+        <strong>格式说明：</strong><br>
+        每行一个账号，字段用 | 分隔<br>
+        字段顺序：用户名 | 昵称 | Cookie | 分组<br>
+        Cookie 和分组为可选字段
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="Utils.closeModal('modal-batch-add')">取消</button>
+      <button class="btn btn-primary" onclick="batchAdd()">导入</button>
+    </div>
+  </div>
+</div>
+
+<!-- 编辑账号模态框 -->
+<div class="modal-overlay" id="modal-edit-account">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>编辑账号</h3>
+      <button class="modal-close" onclick="Utils.closeModal('modal-edit-account')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-id">
+      <div class="form-group">
+        <label>昵称</label>
+        <input type="text" class="form-control" id="edit-nickname">
+      </div>
+      <div class="form-group">
+        <label>Cookie</label>
+        <textarea class="form-control" id="edit-cookie" rows="3"></textarea>
+      </div>
+      <div class="form-group">
+        <label>分组</label>
+        <input type="text" class="form-control" id="edit-group">
+      </div>
+      <div class="form-group">
+        <label>状态</label>
+        <select class="form-control" id="edit-status">
+          <option value="online">在线</option>
+          <option value="offline">离线</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>备注</label>
+        <input type="text" class="form-control" id="edit-notes">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="Utils.closeModal('modal-edit-account')">取消</button>
+      <button class="btn btn-primary" onclick="saveEdit()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/douyin-control.js"></script>
+<script>
+let selectedIds = new Set();
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderAccounts();
+  updateStats();
+  populateGroupFilter();
+});
+
+function updateStats() {
+  const accounts = DouyinControl.getAccounts();
+  document.getElementById('stat-total').textContent = accounts.length;
+  document.getElementById('stat-online').textContent = accounts.filter(a => a.status === 'online').length;
+  document.getElementById('stat-offline').textContent = accounts.filter(a => a.status !== 'online').length;
+  document.getElementById('stat-groups').textContent = DouyinControl.getGroups().length;
+}
+
+function populateGroupFilter() {
+  const groups = DouyinControl.getGroups();
+  const select = document.getElementById('filter-group');
+  select.innerHTML = '<option value="">所有分组</option>' +
+    groups.map(g => `<option value="${g}">${g}</option>`).join('');
+}
+
+function renderAccounts() {
+  const search = document.getElementById('search-input').value.toLowerCase();
+  const groupFilter = document.getElementById('filter-group').value;
+  const statusFilter = document.getElementById('filter-status').value;
+
+  let accounts = DouyinControl.getAccounts();
+
+  if (search) {
+    accounts = accounts.filter(a =>
+      (a.username && a.username.toLowerCase().includes(search)) ||
+      (a.nickname && a.nickname.toLowerCase().includes(search))
+    );
+  }
+  if (groupFilter) accounts = accounts.filter(a => a.group === groupFilter);
+  if (statusFilter) accounts = accounts.filter(a => a.status === statusFilter);
+
+  const container = document.getElementById('accounts-table');
+
+  if (accounts.length === 0) {
+    container.innerHTML = `<div class="empty-state">
+      <div class="empty-icon">👥</div>
+      <h3>暂无账号</h3>
+      <p>添加抖音账号开始群控管理</p>
+      <button class="btn btn-primary" onclick="Utils.openModal('modal-add-account')">添加账号</button>
+    </div>`;
+    return;
+  }
+
+  container.innerHTML = '<div class="table-wrapper"><table><thead><tr>' +
+    '<th style="width:40px"><input type="checkbox" id="select-all-inner" onchange="toggleSelectAll()"></th>' +
+    '<th>账号</th><th>昵称</th><th>状态</th><th>粉丝</th><th>视频数</th><th>分组</th><th>最后活跃</th><th>操作</th>' +
+    '</tr></thead><tbody>' +
+    accounts.map(a => `<tr>
+      <td><input type="checkbox" class="account-checkbox" value="${a.id}" ${selectedIds.has(a.id) ? 'checked' : ''} onchange="toggleSelect('${a.id}')"></td>
+      <td><strong>${a.username}</strong></td>
+      <td>${a.nickname || '-'}</td>
+      <td><span class="badge badge-${a.status === 'online' ? 'success' : 'warning'}">${a.status === 'online' ? '在线' : '离线'}</span></td>
+      <td>${(a.followers || 0).toLocaleString()}</td>
+      <td>${a.videos || 0}</td>
+      <td><span class="badge badge-info">${a.group || '默认'}</span></td>
+      <td style="font-size:12px;color:var(--text-muted)">${a.lastActive ? Utils.timeAgo(a.lastActive) : '从未'}</td>
+      <td>
+        <div class="btn-group">
+          <button class="btn btn-sm btn-outline" onclick="editAccount('${a.id}')">编辑</button>
+          <button class="btn btn-sm btn-danger" onclick="removeAccount('${a.id}')">删除</button>
+        </div>
+      </td>
+    </tr>`).join('') +
+    '</tbody></table></div>';
+
+  updateBatchDeleteBtn();
+}
+
+function addAccount() {
+  const username = document.getElementById('dy-username').value.trim();
+  const nickname = document.getElementById('dy-nickname').value.trim();
+  const cookie = document.getElementById('dy-cookie').value.trim();
+  const group = document.getElementById('dy-group').value.trim();
+  const notes = document.getElementById('dy-notes').value.trim();
+
+  if (!username) {
+    Utils.toast('请输入抖音号', 'warning');
+    return;
+  }
+
+  DouyinControl.addAccount({ username, nickname, cookie, group, notes });
+  Utils.closeModal('modal-add-account');
+  document.getElementById('dy-username').value = '';
+  document.getElementById('dy-nickname').value = '';
+  document.getElementById('dy-cookie').value = '';
+  document.getElementById('dy-notes').value = '';
+  renderAccounts();
+  updateStats();
+  populateGroupFilter();
+}
+
+function batchAdd() {
+  const raw = document.getElementById('batch-data').value.trim();
+  if (!raw) { Utils.toast('请输入数据', 'warning'); return; }
+
+  const lines = raw.split('\n').filter(l => l.trim());
+  const list = lines.map(line => {
+    const parts = line.split('|').map(s => s.trim());
+    return {
+      username: parts[0],
+      nickname: parts[1] || parts[0],
+      cookie: parts[2] || '',
+      group: parts[3] || '默认分组'
+    };
+  }).filter(item => item.username);
+
+  const added = DouyinControl.batchAddAccounts(list);
+  Utils.closeModal('modal-batch-add');
+  Utils.toast(`成功导入 ${added} 个账号`, 'success');
+  renderAccounts();
+  updateStats();
+  populateGroupFilter();
+}
+
+function editAccount(id) {
+  const accounts = DouyinControl.getAccounts();
+  const account = accounts.find(a => a.id === id);
+  if (!account) return;
+
+  document.getElementById('edit-id').value = id;
+  document.getElementById('edit-nickname').value = account.nickname || '';
+  document.getElementById('edit-cookie').value = account.cookie || '';
+  document.getElementById('edit-group').value = account.group || '';
+  document.getElementById('edit-status').value = account.status || 'offline';
+  document.getElementById('edit-notes').value = account.notes || '';
+  Utils.openModal('modal-edit-account');
+}
+
+function saveEdit() {
+  const id = document.getElementById('edit-id').value;
+  DouyinControl.updateAccount(id, {
+    nickname: document.getElementById('edit-nickname').value.trim(),
+    cookie: document.getElementById('edit-cookie').value.trim(),
+    group: document.getElementById('edit-group').value.trim(),
+    status: document.getElementById('edit-status').value,
+    notes: document.getElementById('edit-notes').value.trim()
+  });
+  Utils.closeModal('modal-edit-account');
+  renderAccounts();
+  updateStats();
+  Utils.toast('账号已更新', 'success');
+}
+
+function removeAccount(id) {
+  if (!confirm('确定要删除此账号？')) return;
+  DouyinControl.removeAccount(id);
+  selectedIds.delete(id);
+  renderAccounts();
+  updateStats();
+}
+
+function toggleSelect(id) {
+  if (selectedIds.has(id)) selectedIds.delete(id);
+  else selectedIds.add(id);
+  updateBatchDeleteBtn();
+}
+
+function toggleSelectAll() {
+  const checkboxes = document.querySelectorAll('.account-checkbox');
+  const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+  checkboxes.forEach(cb => {
+    cb.checked = !allChecked;
+    if (!allChecked) selectedIds.add(cb.value);
+    else selectedIds.delete(cb.value);
+  });
+  updateBatchDeleteBtn();
+}
+
+function updateBatchDeleteBtn() {
+  const btn = document.getElementById('btn-batch-delete');
+  btn.style.display = selectedIds.size > 0 ? 'inline-flex' : 'none';
+  if (selectedIds.size > 0) {
+    btn.textContent = `🗑️ 批量删除 (${selectedIds.size})`;
+  }
+}
+
+function batchDelete() {
+  if (!confirm(`确定要删除选中的 ${selectedIds.size} 个账号？`)) return;
+  DouyinControl.batchRemove(Array.from(selectedIds));
+  selectedIds.clear();
+  renderAccounts();
+  updateStats();
+  Utils.toast('批量删除完成', 'success');
+}
+</script>
+</body>
+</html>
