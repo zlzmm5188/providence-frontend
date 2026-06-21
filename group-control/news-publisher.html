@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>群控系统 - 新闻网一键发帖</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .site-card {
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      cursor: pointer;
+      transition: all var(--transition);
+    }
+    .site-card:hover { border-color: var(--primary); }
+    .site-card.selected { border-color: var(--primary); background: var(--primary-light); }
+    .site-card .site-name { font-weight: 600; font-size: 14px; }
+    .site-card .site-url { font-size: 11px; color: var(--text-muted); word-break: break-all; }
+    .editor-toolbar {
+      display: flex;
+      gap: 4px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 6px 6px 0 0;
+      background: var(--surface-alt);
+    }
+    .editor-toolbar button {
+      padding: 4px 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    .editor-toolbar button:hover { background: var(--primary-light); }
+    .content-editor {
+      min-height: 250px;
+      border: 1px solid var(--border);
+      border-radius: 0 0 6px 6px;
+      padding: 16px;
+      outline: none;
+      font-size: 14px;
+      line-height: 1.8;
+    }
+    .publish-progress {
+      background: var(--surface-alt);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-top: 16px;
+    }
+    .site-select-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 8px;
+      max-height: 300px;
+      overflow-y: auto;
+    }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2><span class="icon">🎛️</span> <span>群控系统</span></h2>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-title">概览</div>
+        <a href="index.html" class="nav-item"><span class="nav-icon">📊</span><span>总控台</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">抖音群控</div>
+        <a href="douyin-accounts.html" class="nav-item"><span class="nav-icon">👥</span><span>账号管理</span></a>
+        <a href="douyin-publish.html" class="nav-item"><span class="nav-icon">🎬</span><span>批量发布</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">新闻发帖</div>
+        <a href="news-publisher.html" class="nav-item active"><span class="nav-icon">📰</span><span>一键发帖</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">域名管理</div>
+        <a href="cf-domains.html" class="nav-item"><span class="nav-icon">🌐</span><span>CF 域名</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">系统</div>
+        <a href="settings.html" class="nav-item"><span class="nav-icon">⚙️</span><span>设置</span></a>
+      </div>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>📰 新闻网一键发帖</h1>
+        <div class="subtitle">一键将帖子发布到多个新闻子站点</div>
+      </div>
+      <div class="btn-group">
+        <button class="btn btn-primary" onclick="syncFromCF()">🔄 从 CF 同步站点</button>
+        <button class="btn btn-outline" onclick="Utils.openModal('modal-add-site')">➕ 手动添加站点</button>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('compose')">撰写帖子</div>
+      <div class="tab" onclick="switchTab('sites')">站点管理 <span id="site-count-badge"></span></div>
+      <div class="tab" onclick="switchTab('posts')">帖子列表</div>
+    </div>
+
+    <!-- 撰写帖子 -->
+    <div id="tab-compose">
+      <div class="grid-2">
+        <div>
+          <div class="card">
+            <div class="card-header"><h3>📝 帖子内容</h3></div>
+            <div class="form-group">
+              <label>帖子标题</label>
+              <input type="text" class="form-control" id="post-title" placeholder="输入帖子标题">
+            </div>
+            <div class="form-group">
+              <label>摘要</label>
+              <textarea class="form-control" id="post-summary" rows="2" placeholder="帖子摘要（可选）"></textarea>
+            </div>
+            <div class="form-group">
+              <label>正文内容</label>
+              <div class="editor-toolbar">
+                <button onclick="execCmd('bold')" title="粗体"><b>B</b></button>
+                <button onclick="execCmd('italic')" title="斜体"><i>I</i></button>
+                <button onclick="execCmd('underline')" title="下划线"><u>U</u></button>
+                <button onclick="execCmd('insertUnorderedList')" title="列表">&#8226;</button>
+                <button onclick="execCmd('insertOrderedList')" title="编号">1.</button>
+                <button onclick="insertLink()" title="链接">🔗</button>
+                <button onclick="insertImage()" title="图片">🖼️</button>
+              </div>
+              <div class="content-editor" id="post-content" contenteditable="true"></div>
+            </div>
+            <div class="form-group">
+              <label>分类</label>
+              <select class="form-control" id="post-category">
+                <option>综合新闻</option>
+                <option>财经</option>
+                <option>科技</option>
+                <option>娱乐</option>
+                <option>体育</option>
+                <option>社会</option>
+                <option>国际</option>
+                <option>其他</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>作者</label>
+              <input type="text" class="form-control" id="post-author" placeholder="作者名称" value="管理员">
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <!-- 选择站点 -->
+          <div class="card">
+            <div class="card-header">
+              <h3>🌐 选择发布站点</h3>
+              <div class="btn-group">
+                <button class="btn btn-sm btn-outline" onclick="selectAllSites()">全选</button>
+                <button class="btn btn-sm btn-outline" onclick="deselectAllSites()">取消</button>
+              </div>
+            </div>
+            <div class="site-select-grid" id="site-selector"></div>
+            <div style="margin-top:12px;font-size:13px;color:var(--text-secondary)">
+              已选择 <strong id="selected-site-count">0</strong> 个站点
+            </div>
+          </div>
+
+          <!-- 发布操作 -->
+          <div class="card">
+            <button class="btn btn-lg btn-success btn-block" onclick="publishPost()" id="btn-publish">
+              🚀 一键发帖到所有选中站点
+            </button>
+            <button class="btn btn-lg btn-primary btn-block" onclick="publishToAll()" style="margin-top:8px">
+              📢 发布到全部站点
+            </button>
+
+            <div class="publish-progress" id="publish-progress" style="display:none">
+              <div style="display:flex;justify-content:space-between;margin-bottom:8px">
+                <span style="font-size:13px;font-weight:600">发布进度</span>
+                <span style="font-size:13px" id="progress-text">0/0</span>
+              </div>
+              <div class="progress-bar">
+                <div class="progress-fill green" id="progress-bar" style="width:0%"></div>
+              </div>
+              <div id="progress-results" style="margin-top:12px;max-height:200px;overflow-y:auto"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 站点管理 -->
+    <div id="tab-sites" style="display:none">
+      <div class="card">
+        <div class="card-header">
+          <h3>🌐 新闻站点列表</h3>
+          <span class="badge badge-info" id="total-sites-count">0 个站点</span>
+        </div>
+        <div id="sites-table"></div>
+      </div>
+    </div>
+
+    <!-- 帖子列表 -->
+    <div id="tab-posts" style="display:none">
+      <div class="card">
+        <div class="card-header">
+          <h3>📋 帖子列表</h3>
+          <button class="btn btn-sm btn-outline" onclick="clearPosts()">清空</button>
+        </div>
+        <div id="posts-table"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 添加站点模态框 -->
+<div class="modal-overlay" id="modal-add-site">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>手动添加新闻站点</h3>
+      <button class="modal-close" onclick="Utils.closeModal('modal-add-site')">&times;</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-group">
+        <label>站点名称</label>
+        <input type="text" class="form-control" id="site-name" placeholder="如：科技前沿">
+      </div>
+      <div class="form-group">
+        <label>站点 URL</label>
+        <input type="url" class="form-control" id="site-url" placeholder="https://news.example.com">
+      </div>
+      <div class="form-group">
+        <label>API 接口（可选）</label>
+        <input type="url" class="form-control" id="site-api" placeholder="https://news.example.com/api/post">
+      </div>
+      <div class="form-group">
+        <label>API Key（可选）</label>
+        <input type="text" class="form-control" id="site-apikey" placeholder="如果需要认证">
+      </div>
+      <div class="form-group">
+        <label>分类</label>
+        <select class="form-control" id="site-category">
+          <option>综合新闻</option>
+          <option>财经</option>
+          <option>科技</option>
+          <option>娱乐</option>
+          <option>其他</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="Utils.closeModal('modal-add-site')">取消</button>
+      <button class="btn btn-primary" onclick="addSite()">添加</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/cf-domain-manager.js"></script>
+<script src="js/news-publisher.js"></script>
+<script>
+let selectedSiteIds = new Set();
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderSiteSelector();
+  renderSitesTable();
+  renderPostsTable();
+});
+
+function execCmd(cmd) {
+  document.execCommand(cmd, false, null);
+  document.getElementById('post-content').focus();
+}
+
+function insertLink() {
+  const url = prompt('输入链接地址:');
+  if (url) document.execCommand('createLink', false, url);
+}
+
+function insertImage() {
+  const url = prompt('输入图片地址:');
+  if (url) document.execCommand('insertImage', false, url);
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['compose', 'sites', 'posts'][i] === name);
+  });
+  document.getElementById('tab-compose').style.display = name === 'compose' ? 'block' : 'none';
+  document.getElementById('tab-sites').style.display = name === 'sites' ? 'block' : 'none';
+  document.getElementById('tab-posts').style.display = name === 'posts' ? 'block' : 'none';
+
+  if (name === 'sites') renderSitesTable();
+  if (name === 'posts') renderPostsTable();
+}
+
+function syncFromCF() {
+  const added = NewsPublisher.generateSitesFromCF();
+  if (added > 0) {
+    Utils.toast(`从 CF 域名同步了 ${added} 个新站点`, 'success');
+  } else {
+    Utils.toast('没有新的站点可同步，请先到 CF 域名管理页面添加域名和子域名', 'info');
+  }
+  renderSiteSelector();
+  renderSitesTable();
+}
+
+function renderSiteSelector() {
+  const sites = NewsPublisher.getSites().filter(s => s.status === 'active');
+  const container = document.getElementById('site-selector');
+  const countBadge = document.getElementById('site-count-badge');
+  countBadge.textContent = sites.length > 0 ? `(${sites.length})` : '';
+
+  if (sites.length === 0) {
+    container.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted);grid-column:1/-1">' +
+      '暂无站点，请先 <a href="cf-domains.html">管理 CF 域名</a> 或手动添加站点</div>';
+    return;
+  }
+
+  container.innerHTML = sites.map(s => `
+    <div class="site-card ${selectedSiteIds.has(s.id) ? 'selected' : ''}" onclick="toggleSiteSelect('${s.id}')">
+      <input type="checkbox" ${selectedSiteIds.has(s.id) ? 'checked' : ''} style="margin-right:4px">
+      <div class="site-name">${s.name}</div>
+      <div class="site-url">${s.url}</div>
+      <div style="font-size:11px;color:var(--text-muted);margin-top:4px">
+        <span class="badge badge-muted">${s.category || '综合'}</span>
+        已发 ${s.postsCount || 0} 篇
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('selected-site-count').textContent = selectedSiteIds.size;
+}
+
+function toggleSiteSelect(id) {
+  if (selectedSiteIds.has(id)) selectedSiteIds.delete(id);
+  else selectedSiteIds.add(id);
+  renderSiteSelector();
+}
+
+function selectAllSites() {
+  NewsPublisher.getSites().filter(s => s.status === 'active').forEach(s => selectedSiteIds.add(s.id));
+  renderSiteSelector();
+}
+
+function deselectAllSites() {
+  selectedSiteIds.clear();
+  renderSiteSelector();
+}
+
+async function publishPost() {
+  const title = document.getElementById('post-title').value.trim();
+  const content = document.getElementById('post-content').innerHTML.trim();
+  const summary = document.getElementById('post-summary').value.trim();
+  const category = document.getElementById('post-category').value;
+  const author = document.getElementById('post-author').value.trim();
+
+  if (!title) { Utils.toast('请输入帖子标题', 'warning'); return; }
+  if (!content) { Utils.toast('请输入帖子内容', 'warning'); return; }
+  if (selectedSiteIds.size === 0) { Utils.toast('请至少选择一个站点', 'warning'); return; }
+
+  const post = NewsPublisher.createPost({
+    title, content, summary, category, author,
+    siteIds: Array.from(selectedSiteIds)
+  });
+
+  await doPublish(post.id);
+}
+
+async function publishToAll() {
+  const title = document.getElementById('post-title').value.trim();
+  const content = document.getElementById('post-content').innerHTML.trim();
+  const summary = document.getElementById('post-summary').value.trim();
+  const category = document.getElementById('post-category').value;
+  const author = document.getElementById('post-author').value.trim();
+
+  if (!title) { Utils.toast('请输入帖子标题', 'warning'); return; }
+  if (!content) { Utils.toast('请输入帖子内容', 'warning'); return; }
+
+  const sites = NewsPublisher.getSites().filter(s => s.status === 'active');
+  if (sites.length === 0) { Utils.toast('没有可用站点', 'warning'); return; }
+
+  const post = NewsPublisher.createPost({
+    title, content, summary, category, author,
+    siteIds: sites.map(s => s.id)
+  });
+
+  await doPublish(post.id);
+}
+
+async function doPublish(postId) {
+  const progressDiv = document.getElementById('publish-progress');
+  const progressText = document.getElementById('progress-text');
+  const progressBar = document.getElementById('progress-bar');
+  const progressResults = document.getElementById('progress-results');
+  const btn = document.getElementById('btn-publish');
+
+  progressDiv.style.display = 'block';
+  progressResults.innerHTML = '';
+  btn.disabled = true;
+  btn.textContent = '发布中...';
+
+  await NewsPublisher.publishPost(postId, (completed, total, result) => {
+    progressText.textContent = `${completed}/${total}`;
+    progressBar.style.width = (completed / total * 100) + '%';
+    progressResults.innerHTML += `
+      <div style="display:flex;align-items:center;gap:8px;padding:6px 0;font-size:13px;border-bottom:1px solid var(--border)">
+        <span>${result.success ? '✅' : '❌'}</span>
+        <span style="flex:1">${result.siteName}</span>
+        <span style="color:var(--text-muted)">${result.message}</span>
+      </div>`;
+    progressResults.scrollTop = progressResults.scrollHeight;
+  });
+
+  btn.disabled = false;
+  btn.textContent = '🚀 一键发帖到所有选中站点';
+  Utils.toast('帖子发布完成！', 'success');
+  renderPostsTable();
+}
+
+async function republishPost(postId) {
+  await doPublish(postId);
+}
+
+function renderSitesTable() {
+  const sites = NewsPublisher.getSites();
+  const container = document.getElementById('sites-table');
+  document.getElementById('total-sites-count').textContent = sites.length + ' 个站点';
+
+  if (sites.length === 0) {
+    container.innerHTML = `<div class="empty-state"><div class="empty-icon">🌐</div>
+      <h3>暂无站点</h3><p>从 CF 域名同步或手动添加</p></div>`;
+    return;
+  }
+
+  container.innerHTML = '<div class="table-wrapper"><table><thead><tr>' +
+    '<th>站点名称</th><th>URL</th><th>分类</th><th>帖子数</th><th>状态</th><th>操作</th>' +
+    '</tr></thead><tbody>' +
+    sites.map(s => `<tr>
+      <td><strong>${s.name}</strong></td>
+      <td style="font-size:12px"><a href="${s.url}" target="_blank">${s.url}</a></td>
+      <td><span class="badge badge-muted">${s.category || '综合'}</span></td>
+      <td>${s.postsCount || 0}</td>
+      <td><span class="badge badge-${s.status === 'active' ? 'success' : 'warning'}">${s.status === 'active' ? '正常' : '停用'}</span></td>
+      <td>
+        <div class="btn-group">
+          <button class="btn btn-sm btn-outline" onclick="toggleSiteStatus('${s.id}')">${s.status === 'active' ? '停用' : '启用'}</button>
+          <button class="btn btn-sm btn-danger" onclick="removeSite('${s.id}')">删除</button>
+        </div>
+      </td>
+    </tr>`).join('') +
+    '</tbody></table></div>';
+}
+
+function renderPostsTable() {
+  const posts = NewsPublisher.getPosts();
+  const container = document.getElementById('posts-table');
+
+  if (posts.length === 0) {
+    container.innerHTML = `<div class="empty-state" style="padding:24px"><p>暂无帖子</p></div>`;
+    return;
+  }
+
+  container.innerHTML = '<div class="table-wrapper"><table><thead><tr>' +
+    '<th>标题</th><th>分类</th><th>站点数</th><th>状态</th><th>时间</th><th>操作</th>' +
+    '</tr></thead><tbody>' +
+    posts.map(p => {
+      const successCount = (p.publishResults || []).filter(r => r.success).length;
+      const statusMap = {
+        draft: { badge: 'muted', text: '草稿' },
+        publishing: { badge: 'info', text: '发布中' },
+        published: { badge: 'success', text: '已发布' },
+        failed: { badge: 'danger', text: '失败' }
+      };
+      const s = statusMap[p.status] || statusMap.draft;
+
+      return `<tr>
+        <td><strong>${p.title}</strong></td>
+        <td><span class="badge badge-muted">${p.category}</span></td>
+        <td>${successCount}/${(p.siteIds || []).length}</td>
+        <td><span class="badge badge-${s.badge}">${s.text}</span></td>
+        <td style="font-size:12px;color:var(--text-muted)">${Utils.formatDate(p.createdAt)}</td>
+        <td>
+          <div class="btn-group">
+            <button class="btn btn-sm btn-primary" onclick="republishPost('${p.id}')">重新发布</button>
+            <button class="btn btn-sm btn-danger" onclick="removePost('${p.id}')">删除</button>
+          </div>
+        </td>
+      </tr>`;
+    }).join('') +
+    '</tbody></table></div>';
+}
+
+function addSite() {
+  const name = document.getElementById('site-name').value.trim();
+  const url = document.getElementById('site-url').value.trim();
+  const apiEndpoint = document.getElementById('site-api').value.trim();
+  const apiKey = document.getElementById('site-apikey').value.trim();
+  const category = document.getElementById('site-category').value;
+
+  if (!name || !url) { Utils.toast('请填写站点名称和 URL', 'warning'); return; }
+
+  NewsPublisher.addSite({ name, url, apiEndpoint, apiKey, category });
+  Utils.closeModal('modal-add-site');
+  renderSiteSelector();
+  renderSitesTable();
+  Utils.toast('站点添加成功', 'success');
+}
+
+function toggleSiteStatus(siteId) {
+  const sites = NewsPublisher.getSites();
+  const site = sites.find(s => s.id === siteId);
+  if (site) {
+    site.status = site.status === 'active' ? 'inactive' : 'active';
+    NewsPublisher.saveSites(sites);
+    renderSitesTable();
+    renderSiteSelector();
+  }
+}
+
+function removeSite(siteId) {
+  if (!confirm('确定删除此站点？')) return;
+  NewsPublisher.removeSite(siteId);
+  selectedSiteIds.delete(siteId);
+  renderSitesTable();
+  renderSiteSelector();
+}
+
+function removePost(postId) {
+  if (!confirm('确定删除此帖子？')) return;
+  NewsPublisher.removePost(postId);
+  renderPostsTable();
+  Utils.toast('帖子已删除', 'success');
+}
+
+function clearPosts() {
+  if (!confirm('确定清空所有帖子？')) return;
+  Utils.store.set('news_posts', []);
+  renderPostsTable();
+  Utils.toast('帖子已清空', 'success');
+}
+</script>
+</body>
+</html>

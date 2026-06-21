@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>群控系统 - 批量发布视频</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .upload-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius-lg);
+      padding: 40px;
+      text-align: center;
+      cursor: pointer;
+      transition: all var(--transition);
+      background: var(--surface-alt);
+    }
+    .upload-zone:hover, .upload-zone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-light);
+    }
+    .upload-zone .upload-icon { font-size: 48px; margin-bottom: 12px; }
+    .upload-zone p { color: var(--text-secondary); font-size: 14px; }
+    .video-preview {
+      max-width: 320px;
+      border-radius: 8px;
+      background: #000;
+      margin: 12px auto;
+    }
+    .video-preview video { width: 100%; border-radius: 8px; }
+    .account-select-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+      gap: 8px;
+      max-height: 300px;
+      overflow-y: auto;
+      padding: 8px 0;
+    }
+    .account-select-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all var(--transition);
+      font-size: 13px;
+    }
+    .account-select-item:hover { border-color: var(--primary); background: var(--primary-light); }
+    .account-select-item.selected { border-color: var(--primary); background: var(--primary-light); }
+    .task-result-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .hashtag-input-wrapper {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding: 8px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      min-height: 42px;
+      cursor: text;
+    }
+    .hashtag-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--primary-light);
+      color: var(--primary);
+      padding: 3px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+    }
+    .hashtag-tag .remove { cursor: pointer; font-weight: bold; }
+    .hashtag-input {
+      border: none;
+      outline: none;
+      flex: 1;
+      min-width: 80px;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2><span class="icon">🎛️</span> <span>群控系统</span></h2>
+    </div>
+    <nav class="sidebar-nav">
+      <div class="nav-section">
+        <div class="nav-section-title">概览</div>
+        <a href="index.html" class="nav-item"><span class="nav-icon">📊</span><span>总控台</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">抖音群控</div>
+        <a href="douyin-accounts.html" class="nav-item"><span class="nav-icon">👥</span><span>账号管理</span></a>
+        <a href="douyin-publish.html" class="nav-item active"><span class="nav-icon">🎬</span><span>批量发布</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">新闻发帖</div>
+        <a href="news-publisher.html" class="nav-item"><span class="nav-icon">📰</span><span>一键发帖</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">域名管理</div>
+        <a href="cf-domains.html" class="nav-item"><span class="nav-icon">🌐</span><span>CF 域名</span></a>
+      </div>
+      <div class="nav-section">
+        <div class="nav-section-title">系统</div>
+        <a href="settings.html" class="nav-item"><span class="nav-icon">⚙️</span><span>设置</span></a>
+      </div>
+    </nav>
+  </aside>
+
+  <main class="main-content">
+    <div class="page-header">
+      <div>
+        <h1>🎬 批量发布视频</h1>
+        <div class="subtitle">向多个抖音账号同时发布视频</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab('create')">创建任务</div>
+      <div class="tab" onclick="switchTab('tasks')">发布任务 <span id="task-count-badge"></span></div>
+      <div class="tab" onclick="switchTab('history')">发布记录</div>
+    </div>
+
+    <!-- 创建任务 -->
+    <div id="tab-create">
+      <div class="grid-2">
+        <div>
+          <!-- 视频上传 -->
+          <div class="card">
+            <div class="card-header"><h3>📹 上传视频</h3></div>
+            <div class="upload-zone" id="upload-zone" onclick="document.getElementById('video-input').click()">
+              <div class="upload-icon">📹</div>
+              <p><strong>点击上传或拖拽视频文件</strong></p>
+              <p>支持 MP4, MOV, AVI 格式，最大 500MB</p>
+            </div>
+            <input type="file" id="video-input" accept="video/*" style="display:none" onchange="handleVideoSelect(event)">
+            <div id="video-preview-container" style="display:none">
+              <div class="video-preview">
+                <video id="video-preview" controls></video>
+              </div>
+              <div style="text-align:center;margin-top:8px">
+                <span id="video-info" style="font-size:12px;color:var(--text-muted)"></span>
+                <button class="btn btn-sm btn-outline" onclick="clearVideo()" style="margin-left:8px">移除</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- 发布信息 -->
+          <div class="card">
+            <div class="card-header"><h3>📝 发布信息</h3></div>
+            <div class="form-group">
+              <label>视频标题</label>
+              <input type="text" class="form-control" id="pub-title" placeholder="输入视频标题" maxlength="55">
+              <small style="color:var(--text-muted);font-size:12px;text-align:right;display:block;margin-top:4px">
+                <span id="title-count">0</span>/55
+              </small>
+            </div>
+            <div class="form-group">
+              <label>视频描述</label>
+              <textarea class="form-control" id="pub-description" rows="3" placeholder="输入视频描述..." maxlength="500"></textarea>
+            </div>
+            <div class="form-group">
+              <label>话题标签</label>
+              <div class="hashtag-input-wrapper" id="hashtag-wrapper" onclick="document.getElementById('hashtag-input').focus()">
+                <div id="hashtag-tags"></div>
+                <input type="text" class="hashtag-input" id="hashtag-input" placeholder="输入话题后按回车">
+              </div>
+            </div>
+            <div class="form-group">
+              <label>发布模式</label>
+              <select class="form-control" id="pub-mode">
+                <option value="immediate">立即发布</option>
+                <option value="scheduled">定时发布</option>
+                <option value="interval">间隔发布（防检测）</option>
+              </select>
+            </div>
+            <div class="form-group" id="schedule-time-group" style="display:none">
+              <label>发布时间</label>
+              <input type="datetime-local" class="form-control" id="pub-schedule-time">
+            </div>
+            <div class="form-group" id="interval-group" style="display:none">
+              <label>发布间隔（秒）</label>
+              <input type="number" class="form-control" id="pub-interval" value="30" min="5" max="600">
+              <small style="color:var(--text-muted);font-size:12px">每个账号之间的发布间隔，建议 30-120 秒</small>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <!-- 选择账号 -->
+          <div class="card">
+            <div class="card-header">
+              <h3>👥 选择发布账号</h3>
+              <div class="btn-group">
+                <button class="btn btn-sm btn-outline" onclick="selectAllAccounts()">全选</button>
+                <button class="btn btn-sm btn-outline" onclick="deselectAllAccounts()">取消全选</button>
+              </div>
+            </div>
+            <div style="margin-bottom:12px">
+              <select class="form-control" id="pub-group-filter" onchange="renderAccountSelector()" style="width:100%">
+                <option value="">所有分组</option>
+              </select>
+            </div>
+            <div class="account-select-grid" id="account-selector"></div>
+            <div style="margin-top:12px;font-size:13px;color:var(--text-secondary)">
+              已选择 <strong id="selected-count">0</strong> 个账号
+            </div>
+          </div>
+
+          <!-- 发布按钮 -->
+          <div class="card" style="text-align:center">
+            <button class="btn btn-lg btn-primary btn-block" onclick="createAndPublish()" id="btn-publish">
+              🚀 创建任务并发布
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 发布任务列表 -->
+    <div id="tab-tasks" style="display:none">
+      <div class="card">
+        <div class="card-header">
+          <h3>📋 发布任务</h3>
+        </div>
+        <div id="tasks-list"></div>
+      </div>
+    </div>
+
+    <!-- 发布记录 -->
+    <div id="tab-history" style="display:none">
+      <div class="card">
+        <div class="card-header">
+          <h3>📊 发布记录</h3>
+          <button class="btn btn-sm btn-outline" onclick="clearHistory()">清空记录</button>
+        </div>
+        <div id="history-list"></div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- 任务详情模态框 -->
+<div class="modal-overlay" id="modal-task-detail">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-header">
+      <h3>任务详情</h3>
+      <button class="modal-close" onclick="Utils.closeModal('modal-task-detail')">&times;</button>
+    </div>
+    <div class="modal-body" id="task-detail-body"></div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/douyin-control.js"></script>
+<script>
+let selectedVideoFile = null;
+let selectedAccountIds = new Set();
+let hashtags = [];
+
+document.addEventListener('DOMContentLoaded', () => {
+  renderAccountSelector();
+  renderTasks();
+  renderHistory();
+  populateGroupFilter();
+  setupDragDrop();
+});
+
+// 标题字数统计
+document.getElementById('pub-title')?.addEventListener('input', e => {
+  document.getElementById('title-count').textContent = e.target.value.length;
+});
+
+// 话题标签输入
+document.getElementById('hashtag-input')?.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.value.trim()) {
+    e.preventDefault();
+    let tag = e.target.value.trim();
+    if (!tag.startsWith('#')) tag = '#' + tag;
+    if (!hashtags.includes(tag)) {
+      hashtags.push(tag);
+      renderHashtags();
+    }
+    e.target.value = '';
+  }
+});
+
+// 发布模式切换
+document.getElementById('pub-mode')?.addEventListener('change', e => {
+  document.getElementById('schedule-time-group').style.display = e.target.value === 'scheduled' ? 'block' : 'none';
+  document.getElementById('interval-group').style.display = e.target.value === 'interval' ? 'block' : 'none';
+});
+
+function renderHashtags() {
+  const container = document.getElementById('hashtag-tags');
+  container.innerHTML = hashtags.map((tag, i) =>
+    `<span class="hashtag-tag">${tag} <span class="remove" onclick="removeHashtag(${i})">&times;</span></span>`
+  ).join('');
+}
+
+function removeHashtag(index) {
+  hashtags.splice(index, 1);
+  renderHashtags();
+}
+
+function setupDragDrop() {
+  const zone = document.getElementById('upload-zone');
+  if (!zone) return;
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault();
+    zone.classList.remove('dragover');
+    if (e.dataTransfer.files.length) {
+      handleVideoFile(e.dataTransfer.files[0]);
+    }
+  });
+}
+
+function handleVideoSelect(event) {
+  if (event.target.files.length) {
+    handleVideoFile(event.target.files[0]);
+  }
+}
+
+function handleVideoFile(file) {
+  if (!file.type.startsWith('video/')) {
+    Utils.toast('请选择视频文件', 'warning');
+    return;
+  }
+  selectedVideoFile = file;
+  const preview = document.getElementById('video-preview');
+  preview.src = URL.createObjectURL(file);
+  document.getElementById('video-preview-container').style.display = 'block';
+  document.getElementById('upload-zone').style.display = 'none';
+  document.getElementById('video-info').textContent =
+    `${file.name} (${Utils.formatSize(file.size)})`;
+}
+
+function clearVideo() {
+  selectedVideoFile = null;
+  document.getElementById('video-preview').src = '';
+  document.getElementById('video-preview-container').style.display = 'none';
+  document.getElementById('upload-zone').style.display = 'block';
+}
+
+function populateGroupFilter() {
+  const groups = DouyinControl.getGroups();
+  const select = document.getElementById('pub-group-filter');
+  select.innerHTML = '<option value="">所有分组</option>' +
+    groups.map(g => `<option value="${g}">${g}</option>`).join('');
+}
+
+function renderAccountSelector() {
+  const groupFilter = document.getElementById('pub-group-filter').value;
+  let accounts = DouyinControl.getAccounts();
+  if (groupFilter) accounts = accounts.filter(a => a.group === groupFilter);
+
+  const container = document.getElementById('account-selector');
+  if (accounts.length === 0) {
+    container.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text-muted)">暂无账号，请先<a href="douyin-accounts.html">添加账号</a></div>';
+    return;
+  }
+
+  container.innerHTML = accounts.map(a => `
+    <div class="account-select-item ${selectedAccountIds.has(a.id) ? 'selected' : ''}"
+         onclick="toggleAccountSelect('${a.id}')">
+      <input type="checkbox" ${selectedAccountIds.has(a.id) ? 'checked' : ''}>
+      <div>
+        <div style="font-weight:600">${a.nickname || a.username}</div>
+        <div style="font-size:11px;color:var(--text-muted)">@${a.username}</div>
+      </div>
+    </div>
+  `).join('');
+
+  document.getElementById('selected-count').textContent = selectedAccountIds.size;
+}
+
+function toggleAccountSelect(id) {
+  if (selectedAccountIds.has(id)) selectedAccountIds.delete(id);
+  else selectedAccountIds.add(id);
+  renderAccountSelector();
+}
+
+function selectAllAccounts() {
+  DouyinControl.getAccounts().forEach(a => selectedAccountIds.add(a.id));
+  renderAccountSelector();
+}
+
+function deselectAllAccounts() {
+  selectedAccountIds.clear();
+  renderAccountSelector();
+}
+
+async function createAndPublish() {
+  const title = document.getElementById('pub-title').value.trim();
+  const description = document.getElementById('pub-description').value.trim();
+  const mode = document.getElementById('pub-mode').value;
+
+  if (!title) { Utils.toast('请输入视频标题', 'warning'); return; }
+  if (selectedAccountIds.size === 0) { Utils.toast('请至少选择一个账号', 'warning'); return; }
+
+  const task = DouyinControl.createPublishTask({
+    title,
+    description,
+    hashtags: [...hashtags],
+    videoName: selectedVideoFile?.name || '未上传视频',
+    videoSize: selectedVideoFile?.size || 0,
+    accountIds: Array.from(selectedAccountIds),
+    publishMode: mode,
+    scheduledAt: mode === 'scheduled' ? document.getElementById('pub-schedule-time').value : null
+  });
+
+  Utils.toast('任务已创建，开始发布...', 'success');
+  switchTab('tasks');
+
+  // 执行发布
+  const btn = document.getElementById('btn-publish');
+  btn.disabled = true;
+  btn.textContent = '发布中...';
+
+  await DouyinControl.executePublishTask(task.id, (completed, total, result) => {
+    renderTasks();
+  });
+
+  btn.disabled = false;
+  btn.textContent = '🚀 创建任务并发布';
+  renderTasks();
+  renderHistory();
+  Utils.toast('发布任务完成！', 'success');
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['create', 'tasks', 'history'][i] === name);
+  });
+  document.getElementById('tab-create').style.display = name === 'create' ? 'block' : 'none';
+  document.getElementById('tab-tasks').style.display = name === 'tasks' ? 'block' : 'none';
+  document.getElementById('tab-history').style.display = name === 'history' ? 'block' : 'none';
+
+  if (name === 'tasks') renderTasks();
+  if (name === 'history') renderHistory();
+}
+
+function renderTasks() {
+  const tasks = DouyinControl.getPublishTasks();
+  const container = document.getElementById('tasks-list');
+
+  const badge = document.getElementById('task-count-badge');
+  const runningCount = tasks.filter(t => t.status === 'running').length;
+  badge.textContent = runningCount > 0 ? `(${runningCount} 运行中)` : '';
+
+  if (tasks.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:24px"><p>暂无发布任务</p></div>';
+    return;
+  }
+
+  container.innerHTML = tasks.map(t => {
+    const successCount = t.results?.filter(r => r.success).length || 0;
+    const totalCount = t.accountIds?.length || 0;
+    const progress = totalCount > 0 ? (t.results?.length || 0) / totalCount * 100 : 0;
+    const statusMap = {
+      pending: { badge: 'warning', text: '待发布' },
+      running: { badge: 'info', text: '发布中' },
+      completed: { badge: 'success', text: '已完成' },
+      failed: { badge: 'danger', text: '失败' }
+    };
+    const s = statusMap[t.status] || statusMap.pending;
+
+    return `<div style="padding:16px 0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <div>
+          <strong>${t.title}</strong>
+          <span class="badge badge-${s.badge}" style="margin-left:8px">${s.text}</span>
+        </div>
+        <div class="btn-group">
+          <button class="btn btn-sm btn-outline" onclick="showTaskDetail('${t.id}')">详情</button>
+          <button class="btn btn-sm btn-danger" onclick="deleteTask('${t.id}')">删除</button>
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:16px;font-size:12px;color:var(--text-muted)">
+        <span>📹 ${t.videoName || '未知'}</span>
+        <span>👥 ${totalCount} 个账号</span>
+        <span>✅ ${successCount}/${t.results?.length || 0} 成功</span>
+        <span>🕐 ${Utils.timeAgo(t.createdAt)}</span>
+      </div>
+      ${t.status === 'running' ? `<div style="margin-top:8px">
+        <div class="progress-bar"><div class="progress-fill blue" style="width:${progress}%"></div></div>
+      </div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function showTaskDetail(taskId) {
+  const tasks = DouyinControl.getPublishTasks();
+  const task = tasks.find(t => t.id === taskId);
+  if (!task) return;
+
+  const body = document.getElementById('task-detail-body');
+  body.innerHTML = `
+    <div style="margin-bottom:16px">
+      <h4>${task.title}</h4>
+      <p style="font-size:13px;color:var(--text-muted)">${task.description || '无描述'}</p>
+      ${task.hashtags?.length ? `<div style="margin-top:8px">${task.hashtags.map(t => `<span class="hashtag-tag">${t}</span>`).join(' ')}</div>` : ''}
+    </div>
+    <h4 style="margin-bottom:12px">发布结果</h4>
+    ${(task.results || []).map(r => `
+      <div class="task-result-item">
+        <span style="font-size:20px">${r.success ? '✅' : '❌'}</span>
+        <div style="flex:1">
+          <div style="font-weight:600">${r.accountName}</div>
+          <div style="font-size:12px;color:var(--text-muted)">${r.message}</div>
+        </div>
+        <span style="font-size:12px;color:var(--text-muted)">${Utils.formatDate(r.publishedAt)}</span>
+      </div>
+    `).join('') || '<p style="color:var(--text-muted)">暂无结果</p>'}
+  `;
+  Utils.openModal('modal-task-detail');
+}
+
+function deleteTask(taskId) {
+  if (!confirm('确定删除此任务？')) return;
+  DouyinControl.removeTask(taskId);
+  renderTasks();
+  Utils.toast('任务已删除', 'success');
+}
+
+function renderHistory() {
+  const logs = Utils.store.get('publish_logs', []);
+  const container = document.getElementById('history-list');
+
+  if (logs.length === 0) {
+    container.innerHTML = '<div class="empty-state" style="padding:24px"><p>暂无发布记录</p></div>';
+    return;
+  }
+
+  container.innerHTML = '<div class="table-wrapper"><table><thead><tr>' +
+    '<th>类型</th><th>标题</th><th>账号数</th><th>成功</th><th>时间</th>' +
+    '</tr></thead><tbody>' +
+    logs.slice(0, 50).map(l => `<tr>
+      <td><span class="badge badge-info">${l.type === 'video' ? '视频' : '帖子'}</span></td>
+      <td>${l.title || '-'}</td>
+      <td>${l.total}</td>
+      <td><span class="badge badge-${l.success === l.total ? 'success' : 'warning'}">${l.success}/${l.total}</span></td>
+      <td style="font-size:12px;color:var(--text-muted)">${Utils.formatDate(l.time)}</td>
+    </tr>`).join('') +
+    '</tbody></table></div>';
+}
+
+function clearHistory() {
+  if (!confirm('确定清空所有发布记录？')) return;
+  Utils.store.set('publish_logs', []);
+  renderHistory();
+  Utils.toast('记录已清空', 'success');
+}
+</script>
+</body>
+</html>
